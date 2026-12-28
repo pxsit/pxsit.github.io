@@ -21,5 +21,5 @@ Pasit's CMS instance for running programming contests.
 _Avoid_: Judge, CMS
 
 **Admin page**:
-The shortcuts page at /admin for running the site. It is public and holds no private data.
+The shortcuts page at /admin for running the site. It asks for a password and holds no private data.
 _Avoid_: Dashboard
