@@ -93,8 +93,8 @@ export default {
         return new Response(null, { status: 303, headers: { location: "/admin", "set-cookie": cookie("", 0) } });
       }
       const ip = request.headers.get("cf-connecting-ip") || "unknown";
-      const { success } = await env.LOGIN_LIMIT.limit({ key: ip });
-      if (!success) return login(429, "Too many tries. Wait a minute, then try again.");
+      const limiter = env.LOGIN_LIMIT.get(env.LOGIN_LIMIT.idFromName(ip));
+      if ((await limiter.fetch("https://limit/")).status === 429) return login(429, "Too many tries. Wait a minute, then try again.");
       const form = await request.formData();
       if (!(await same(String(form.get("password") || ""), env.ADMIN_PASSWORD))) {
         return login(401, "That password is not right.");
@@ -107,3 +107,18 @@ export default {
     return (await signedIn(request, env.ADMIN_PASSWORD)) ? shortcuts() : login(200);
   },
 };
+
+// Counts sign-in attempts exactly: one object per visitor IP, 5 tries a minute.
+export class LoginLimit {
+  constructor(state) {
+    this.state = state;
+  }
+  async fetch() {
+    const now = Date.now();
+    let window = await this.state.storage.get("window");
+    if (!window || now - window.start >= 60000) window = { start: now, count: 0 };
+    window.count += 1;
+    await this.state.storage.put("window", window);
+    return new Response(null, { status: window.count > 5 ? 429 : 204 });
+  }
+}
